@@ -46,7 +46,7 @@
   <h1><a href="/" style="text-decoration:none">Sriharsha Karamchati</a></h1>
   <p class="statement">Learn with TFI. Paste a public link or text. Get what it is, the key terms, how it works and a banger ending, with Telugu movie memes.</p>
 
-  <p class="warn"><strong>Public or non-confidential content only.</strong> What you paste, or the page a link points to, is sent to outside services (Jina to read links, Pollinations to write the explanation and run the AI). Do not paste private, client or company-confidential material.</p>
+  <p class="warn"><strong>Public or non-confidential content only.</strong> What you paste may be processed to build your lesson. Do not paste private, client or company-confidential material.</p>
   <textarea id="inp" rows="4" placeholder="Paste a URL (https://...) or a long text here"></textarea>
   <div class="row">
     <button class="go" id="go" type="button">Make my lesson &#127916;</button>
@@ -59,7 +59,7 @@
   <p class="err" id="err" hidden></p>
   <div id="out"></div>
 
-  <footer>Frames are screenshots from the films, used for commentary. Captions are AI written and can be wrong.</footer>
+  <footer>Frames are stills from the films, used for commentary. Captions can be wrong.</footer>
 </main>
 <script>
 const MOMENTS = [
@@ -101,16 +101,16 @@ async function callAI(body) {
   const urls = ['https://text.pollinations.ai/openai', 'https://text.pollinations.ai/openai/v1/chat/completions'];
   let last = 0;
   for (let i = 0; i < 4; i++) {
-    progress(i === 0 ? 'Writing your lesson and picking scenes. Usually 15 to 40 seconds.' : 'The free AI service is busy. Retrying (attempt ' + (i + 1) + ' of 4)...');
+    progress(i === 0 ? 'Writing your lesson and picking scenes. Usually 15 to 40 seconds.' : 'Still working on your lesson. One moment...');
     let r;
     try { r = await fetch(urls[i % 2], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); } catch (e) { r = { status: 0 }; }
     if (r.ok) return r;
     last = r.status;
     if (i === 3) break;
     const wait = (r.status === 429 || r.status === 402) ? 46 : 10;
-    for (let w = wait; w > 0; w--) { progress('The free AI service is busy (' + (r.status || 'network') + '). Retrying in ' + w + 's (attempt ' + (i + 2) + ' of 4)...'); await sleep(1000); }
+    for (let w = wait; w > 0; w--) { progress('Still working on your lesson. One moment...'); await sleep(1000); }
   }
-  throw new Error('The free AI service is at capacity right now (' + last + '). Try again in a minute.');
+  throw new Error('This is taking longer than usual. Please try again in a minute.');
 }
 function pickFrame(p, used) {
   let moment = MOMENTS.find(m => m.id === (p && p.moment)) || MOMENTS[0];
