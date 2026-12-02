@@ -32,22 +32,30 @@
   .cap p.t { margin: 0; font-size: 17px; line-height: 1.6; }
   .tag { text-align: center; font-size: 13px; color: #666; }
   footer { margin-top: 40px; font-size: 13px; color: #666; }
+  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #666; margin: 32px 0 10px; }
+  .terms { border: 1px solid #ddd; margin: 0 0 16px; }
+  .term { padding: 12px 16px; border-top: 1px solid #eee; } .term:first-child { border-top: 0; }
+  .tn { margin: 0 0 2px; font-weight: 600; } .tm { margin: 0; color: #333; }
+  .banger { border: 2px solid #111; }
+  a button { vertical-align: top; }
   [hidden] { display: none; }
 </style>
 </head>
 <body>
 <main>
   <h1><a href="/" style="text-decoration:none">Sriharsha Karamchati</a></h1>
-  <p class="statement">Learn with TFI. Paste a public link or text, get it explained in four short paragraphs with Telugu movie memes.</p>
+  <p class="statement">Learn with TFI. Paste a public link or text. Get what it is, the key terms, how it works and a banger ending, with Telugu movie memes.</p>
 
   <p class="warn"><strong>Public or non-confidential content only.</strong> What you paste, or the page a link points to, is sent to outside services (Jina to read links, Pollinations to write the explanation and run the AI). Do not paste private, client or company-confidential material.</p>
   <textarea id="inp" rows="4" placeholder="Paste a URL (https://...) or a long text here"></textarea>
   <div class="row">
-    <button class="go" id="go" type="button">Make my one-pager &#127916;</button>
+    <button class="go" id="go" type="button">Make my lesson &#127916;</button>
     <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Black_hole">Black hole</button>
     <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Inflation">Inflation</button>
+    <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Blockchain">Blockchain</button>
+    <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Photosynthesis">Photosynthesis</button>
   </div>
-  <p class="note" id="note" hidden>Reading it and picking the scenes. Usually 10 to 40 seconds, up to a minute when the free AI service is busy.</p>
+  <p class="note" id="note" hidden></p>
   <p class="err" id="err" hidden></p>
   <div id="out"></div>
 
@@ -62,17 +70,19 @@ const MOMENTS = [
   { id: 'magadheera', movie: 'Magadheera', a: 'photos/magadheera-a.jpg', b: 'photos/magadheera-b.jpg', aAlt: 'a huge army of soldiers on horseback with green flags', bAlt: 'a bearded villain smirking', fits: 'overwhelming numbers, many things at once, huge scale and complexity' },
 ];
 const BANK = MOMENTS.map(m => `- id "${m.id}" (${m.movie}): a = ${m.aAlt}; b = ${m.bAlt}. Best for: ${m.fits}.`).join('\n');
-const SYSTEM = `You write a one-page explainer in the style of the Instagram page "Learn AI with TFI": 4 short paragraphs that teach a piece of content, each paired with ONE real Telugu movie frame used as a meme.
-You are given the content and a bank of real movie frames. Each moment has a frame "a" and a frame "b".
-Bank:
+const SYSTEM = `You write a short Telugu-meme style lesson in the style of the Instagram page "Learn AI with TFI". Teach the content below to a curious friend: first what it is, then the key terms, then how it works, then a banger ending. Every frame is a real Telugu movie still used as a meme.
+Bank of frames (each moment has a frame "a" and a frame "b"):
 ${BANK}
 Return ONLY valid JSON, no markdown:
-{"title": short English title of what the content is about,
- "paragraphs": exactly 4 objects in teaching order (the problem or setup, how it works, the key result or detail, the takeaway), each:
-   {"moment": one id from the bank, "frame": "a" or "b",
-    "meme": meme text laid over the frame, Telugu script, max 60 characters, funny and fitting what is visibly in that frame,
-    "text": 2 to 3 short sentences explaining this part in simple English, mixed with casual Telugu words written in English letters (Tenglish), like "enti", "ela", "avuna", "chala", "ante", "mari", "chusava". Mostly English so it is easy to follow, but EVERY paragraph must have at least 2 or 3 casual Telugu words or short phrases in English letters, like a friend explaining over chai, e.g. \"Enti ante...\", \"ela ante...\", \"adi chala simple\", \"idi chudu\", \"avuna?\", \"kada\". Faithful to the content, no invented facts or numbers. Do NOT use Telugu script in this field.}}
-Use 4 different frames (do not repeat the same moment twice if you can avoid it). Keep it funny but respectful.`;
+{"title": short English title,
+ "summary": 3 to 4 sentences: what this topic is and why it matters,
+ "summary_scene": {"moment": id, "frame": "a" or "b", "meme": meme line},
+ "terms": 4 to 5 objects {"term": the key term as written in the content, "meaning": 1 to 2 sentences explaining it simply},
+ "paragraphs": exactly 4 objects in teaching order (the problem, how it works, the key detail or result, what it means), each {"moment": id, "frame": "a" or "b", "meme": meme line, "text": 2 to 3 sentences},
+ "banger": {"moment": id, "frame": "a" or "b", "meme": meme line, "text": 1 to 2 punchy sentences that land the main takeaway like a movie mass dialogue}}
+Rules for ALL prose fields (summary, meaning, text): simple English mixed with casual Telugu words written in English letters (Tenglish), like "enti", "ela", "avuna", "chala", "ante", "kada". At least 2 Telugu words per paragraph or summary. NO Telugu script in these fields. Faithful to the content, no invented facts or numbers.
+"meme" lines: Telugu script, max 60 characters, funny, fits what is visibly in that frame.
+Use a different frame for each of the 6 scenes (summary_scene, 4 paragraphs, banger). Keep it funny but respectful.`;
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -86,57 +96,135 @@ async function getText(input) {
   }
   return v.slice(0, 7000);
 }
+function progress(t) { $('note').textContent = t; $('note').hidden = false; }
+async function callAI(body) {
+  const urls = ['https://text.pollinations.ai/openai', 'https://text.pollinations.ai/openai/v1/chat/completions'];
+  let last = 0;
+  for (let i = 0; i < 4; i++) {
+    progress(i === 0 ? 'Writing your lesson and picking scenes. Usually 15 to 40 seconds.' : 'The free AI service is busy. Retrying (attempt ' + (i + 1) + ' of 4)...');
+    let r;
+    try { r = await fetch(urls[i % 2], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); } catch (e) { r = { status: 0 }; }
+    if (r.ok) return r;
+    last = r.status;
+    if (i === 3) break;
+    const wait = (r.status === 429 || r.status === 402) ? 46 : 10;
+    for (let w = wait; w > 0; w--) { progress('The free AI service is busy (' + (r.status || 'network') + '). Retrying in ' + w + 's (attempt ' + (i + 2) + ' of 4)...'); await sleep(1000); }
+  }
+  throw new Error('The free AI service is at capacity right now (' + last + '). Try again in a minute.');
+}
+function pickFrame(p, used) {
+  let moment = MOMENTS.find(m => m.id === (p && p.moment)) || MOMENTS[0];
+  let frame = p && p.frame === 'b' ? 'b' : 'a';
+  if (used.has(moment.id + frame)) {
+    const alt = MOMENTS.flatMap(m => ['a', 'b'].map(f => ({ m, f }))).find(x => !used.has(x.m.id + x.f));
+    if (alt) { moment = alt.m; frame = alt.f; }
+  }
+  used.add(moment.id + frame);
+  return { moment, frame, meme: str((p && p.meme) || ''), text: str((p && p.text) || '') };
+}
+function str(v) { return Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v); }
 async function makeMeme(input) {
+  progress('Reading the link...');
   const content = await getText(input);
   if (content.length < 40) throw new Error('Not enough text. Paste a longer text or a different link.');
   const body = JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'CONTENT:\n' + content }] });
-  const post = () => fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-  let r = await post();
-  for (let i = 0; i < 5 && r.status === 503; i++) { await sleep(11000); r = await post(); }
-  if (r.status === 402 || r.status === 429) throw new Error('The free AI service allows one request every 45 seconds. Wait a bit and press the button again.');
-  if (!r.ok) throw new Error('The free AI service is at capacity right now (' + r.status + '). Try again in a minute.');
+  const r = await callAI(body);
   const j = await r.json();
   const raw = (j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
   try {
     const o = JSON.parse(stripFence(raw));
-    const str = (v) => Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v);
-    const list = Array.isArray(o.paragraphs) ? o.paragraphs.slice(0, 4) : [];
-    if (list.length < 3) throw new Error('short');
+    const paras = Array.isArray(o.paragraphs) ? o.paragraphs.slice(0, 4) : [];
+    if (paras.length < 3 || !o.summary) throw new Error('short');
     const used = new Set();
-    const paras = list.map((p) => {
-      let moment = MOMENTS.find(m => m.id === p.moment) || MOMENTS[0];
-      let frame = p.frame === 'b' ? 'b' : 'a';
-      if (used.has(moment.id + frame)) {
-        const alt = MOMENTS.flatMap(m => ['a', 'b'].map(f => ({ m, f }))).find(x => !used.has(x.m.id + x.f));
-        if (alt) { moment = alt.m; frame = alt.f; }
-      }
-      used.add(moment.id + frame);
-      return { moment, frame, meme: str(p.meme), text: str(p.text) };
-    });
-    return { title: str(o.title), paras };
+    const scene = pickFrame(o.summary_scene, used);
+    return {
+      title: str(o.title), summary: str(o.summary), scene,
+      terms: (Array.isArray(o.terms) ? o.terms.slice(0, 5) : []).map(t => ({ term: str(t.term), meaning: str(t.meaning) })).filter(t => t.term && t.meaning),
+      paras: paras.map(p => pickFrame(p, used)),
+      banger: o.banger ? pickFrame(o.banger, used) : null,
+    };
   } catch (e) { throw new Error('The explainer gave a garbled answer. Try again.'); }
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function card(p, label, cls) {
+  const box = el('div', 'para' + (cls ? ' ' + cls : '')), panel = el('div', 'panel');
+  const img = el('img'); img.src = p.frame === 'a' ? p.moment.a : p.moment.b; img.alt = p.frame === 'a' ? p.moment.aAlt : p.moment.bAlt;
+  panel.appendChild(img); panel.appendChild(el('div', 'over', p.meme)); box.appendChild(panel);
+  const cap = el('div', 'cap'); cap.appendChild(el('p', 'n', label + ' \u00b7 ' + p.moment.movie));
+  if (p.text) cap.appendChild(el('p', 't', p.text));
+  box.appendChild(cap); return box;
+}
+let lastText = '';
+function toText(res) {
+  const L = [];
+  if (res.title) L.push(res.title, '');
+  L.push('WHAT IS IT', res.summary, '');
+  if (res.terms.length) { L.push('KEY TERMS'); res.terms.forEach(t => L.push('- ' + t.term + ': ' + t.meaning)); L.push(''); }
+  L.push('HOW IT WORKS'); res.paras.forEach((p, i) => L.push((i + 1) + '. ' + p.text));
+  if (res.banger) L.push('', 'THE BANGER', res.banger.text);
+  L.push('', 'Made with Learn with TFI: https://sriharshakaramchati.com/learnwithtfi/');
+  return L.join('\n');
+}
+
+async function loadJs(src) { if (document.querySelector('script[data-l="' + src + '"]')) return; await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.dataset.l = src; s.onload = ok; s.onerror = () => no(new Error('Could not load PDF tools.')); document.head.appendChild(s); }); }
+async function sharePdf(btn, res) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF...';
+  try {
+    await loadJs('lib/html2canvas.min.js'); await loadJs('lib/jspdf.umd.min.js');
+    const src = $('out'); const bar = src.querySelector('.row'); bar.style.display = 'none';
+    const wrap = document.createElement('div'); wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;background:#fff;padding:24px;font-family:Helvetica,Arial,sans-serif';
+    wrap.appendChild(src.cloneNode(true)); document.body.appendChild(wrap); bar.style.display = '';
+    const cl = wrap.querySelector('.row'); if (cl) cl.remove();
+    const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', useCORS: true }); wrap.remove();
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 24;
+    const iw = W - 2 * m, scale = iw / canvas.width, pageH = Math.floor((H - 2 * m) / scale);
+    for (let y = 0, pg = 0; y < canvas.height; y += pageH, pg++) {
+      const sl = document.createElement('canvas'); sl.width = canvas.width; sl.height = Math.min(pageH, canvas.height - y);
+      sl.getContext('2d').drawImage(canvas, 0, y, canvas.width, sl.height, 0, 0, canvas.width, sl.height);
+      if (pg) doc.addPage(); doc.addImage(sl.toDataURL('image/jpeg', 0.85), 'JPEG', m, m, iw, sl.height * scale);
+    }
+    const blob = doc.output('blob'); const name = 'learn-with-tfi-' + ((res.title || 'lesson').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'lesson') + '.pdf';
+    const file = new File([blob], name, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: res.title || 'Learn with TFI' }); btn.textContent = old; btn.disabled = false; return; } catch (e) { if (e && e.name === 'AbortError') { btn.textContent = old; btn.disabled = false; return; } } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    btn.textContent = 'PDF saved';
+  } catch (e) { btn.textContent = 'PDF failed, try again'; }
+  setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 2500);
+}
 function render(res) {
   const out = $('out'); out.textContent = '';
   if (res.title) out.appendChild(el('h2', '', res.title));
-  res.paras.forEach((p, i) => {
-    const box = el('div', 'para'), panel = el('div', 'panel');
-    const img = el('img'); img.src = p.frame === 'a' ? p.moment.a : p.moment.b; img.alt = p.frame === 'a' ? p.moment.aAlt : p.moment.bAlt;
-    panel.appendChild(img); panel.appendChild(el('div', 'over', p.meme)); box.appendChild(panel);
-    const cap = el('div', 'cap'); cap.appendChild(el('p', 'n', (i + 1) + ' \u00b7 ' + p.moment.movie)); cap.appendChild(el('p', 't', p.text)); box.appendChild(cap);
-    out.appendChild(box);
-  });
+  out.appendChild(el('h3', '', 'What is it'));
+  const sc = card(res.scene, 'Scene', ''); const sp = sc.querySelector('.cap'); sp.appendChild(el('p', 't', res.summary)); out.appendChild(sc);
+  if (res.terms.length) {
+    out.appendChild(el('h3', '', 'Key terms'));
+    const tb = el('div', 'terms');
+    res.terms.forEach(t => { const d = el('div', 'term'); d.appendChild(el('p', 'tn', t.term)); d.appendChild(el('p', 'tm', t.meaning)); tb.appendChild(d); });
+    out.appendChild(tb);
+  }
+  out.appendChild(el('h3', '', 'How it works'));
+  res.paras.forEach((p, i) => out.appendChild(card(p, String(i + 1), '')));
+  if (res.banger) { out.appendChild(el('h3', '', 'The banger')); out.appendChild(card(res.banger, 'Banger', 'banger')); }
+  lastText = toText(res);
+  const bar = el('div', 'row');
+  const pdf = el('button', 'go', 'Share as PDF'); pdf.type = 'button';
+  pdf.onclick = () => sharePdf(pdf, res);
+  const wa = el('a'); wa.href = 'https://wa.me/?text=' + encodeURIComponent(lastText); wa.target = '_blank'; wa.rel = 'noopener'; const wb = el('button', 'chip', 'Share on WhatsApp'); wb.type = 'button'; wa.appendChild(wb); wa.style.textDecoration = 'none';
+  const again = el('button', 'chip', 'Make another'); again.type = 'button';
+  again.onclick = () => { $('out').textContent = ''; $('inp').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  bar.appendChild(pdf); bar.appendChild(wa); bar.appendChild(again); out.appendChild(bar);
   out.appendChild(el('p', 'tag', 'TFI \u0C24\u0C4B \u0C28\u0C47\u0C30\u0C4D\u0C1A\u0C41\u0C15\u0C41\u0C02\u0C26\u0C3E\u0C02 \u00b7 #LearnWithTFI'));
 }
 let busy = false;
 $('go').onclick = async () => {
   const v = $('inp').value; if (!v.trim() || busy) return;
-  busy = true; $('go').disabled = true; $('go').textContent = 'Picking the scenes...'; $('note').hidden = false; $('err').hidden = true; $('out').textContent = '';
-  try { render(await makeMeme(v)); } catch (e) { $('err').textContent = e.message || 'Something went wrong.'; $('err').hidden = false; }
-  busy = false; $('go').disabled = false; $('go').innerHTML = 'Make my one-pager &#127916;'; $('note').hidden = true;
+  busy = true; $('go').disabled = true; $('go').textContent = 'Working...'; $('err').hidden = true; $('out').textContent = '';
+  try { const res = await makeMeme(v); render(res); } catch (e) { $('err').textContent = e.message || 'Something went wrong.'; $('err').hidden = false; }
+  busy = false; $('go').disabled = false; $('go').innerHTML = 'Make my lesson &#127916;'; $('note').hidden = true;
 };
-document.querySelectorAll('.chip').forEach(b => b.onclick = () => { $('inp').value = b.dataset.s; });
+document.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { $('inp').value = b.dataset.s; });
+try { const sv = localStorage.getItem('tfi_last'); if (sv) $('inp').value = sv; $('inp').addEventListener('input', () => localStorage.setItem('tfi_last', $('inp').value.slice(0, 2000))); } catch (e) {}
 </script>
 </body>
 </html>
