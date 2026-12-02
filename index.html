@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn with TFI</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Paste a public link or text and get a one-page explainer with Telugu movie memes.">
+<style>
+  html { background: #ffffff; }
+  body { margin: 0; background: #fff; color: #111; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.65; }
+  main { max-width: 672px; margin: 0; padding: 88px 24px 96px 24px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 6px 0; }
+  p.statement { font-size: 21px; line-height: 1.45; margin: 0 0 28px 0; }
+  a { color: #111; text-decoration: underline; text-decoration-color: #999; text-underline-offset: 3px; }
+  .warn { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #e3d3a8; background: #fff7e3; color: #5c4310; font-size: 14px; line-height: 1.5; }
+  textarea { width: 100%; box-sizing: border-box; padding: 12px; font: inherit; border: 1px solid #ccc; background: #fff; color: #111; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+  button { min-height: 44px; padding: 0 16px; font: inherit; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; }
+  button.go { background: #111; color: #fff; font-weight: 600; }
+  button.chip { border-color: #ccc; color: #444; font-size: 14px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .note { color: #444; font-size: 14px; margin: 6px 0; }
+  .err { color: #b3261e; margin: 6px 0; }
+  h2 { font-size: 20px; font-weight: 600; margin: 28px 0 12px; }
+  .para { border: 1px solid #ddd; margin: 0 0 16px; }
+  .panel { position: relative; background: #000; }
+  .panel img { display: block; width: 100%; height: auto; }
+  .over { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 12px 10px; text-align: center; color: #fff; font-size: 19px; line-height: 1.45; font-weight: 800; text-shadow: 0 0 4px #000, 0 2px 3px #000, 0 0 8px #000; background: linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,0)); }
+  .cap { padding: 12px 16px 16px; }
+  .n { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #666; text-transform: uppercase; }
+  .cap p.t { margin: 0; font-size: 17px; line-height: 1.6; }
+  .tag { text-align: center; font-size: 13px; color: #666; }
+  footer { margin-top: 40px; font-size: 13px; color: #666; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1><a href="/" style="text-decoration:none">Sriharsha Karamchati</a></h1>
+  <p class="statement">Learn with TFI. Paste a public link or text, get it explained in four short paragraphs with Telugu movie memes.</p>
+
+  <p class="warn"><strong>Public or non-confidential content only.</strong> What you paste, or the page a link points to, is sent to outside services (Jina to read links, Pollinations to write the explanation and run the AI). Do not paste private, client or company-confidential material.</p>
+  <textarea id="inp" rows="4" placeholder="Paste a URL (https://...) or a long text here"></textarea>
+  <div class="row">
+    <button class="go" id="go" type="button">Make my one-pager &#127916;</button>
+    <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Black_hole">Black hole</button>
+    <button class="chip" type="button" data-s="https://en.wikipedia.org/wiki/Inflation">Inflation</button>
+  </div>
+  <p class="note" id="note" hidden>Reading it and picking the scenes. Usually 10 to 40 seconds, up to a minute when the free AI service is busy.</p>
+  <p class="err" id="err" hidden></p>
+  <div id="out"></div>
+
+  <footer>Frames are screenshots from the films, used for commentary. Captions are AI written and can be wrong.</footer>
+</main>
+<script>
+const MOMENTS = [
+  { id: 'brahmi', movie: 'Adhurs', a: 'photos/brahmi-a.jpg', b: 'photos/brahmi-b.jpg', aAlt: 'Brahmanandam, tilak on forehead, deadpan and totally sure of himself', bAlt: 'Nayantara smiling sweetly', fits: 'confidently wrong answers, fake politeness, things that sound right but are not' },
+  { id: 'kattappa', movie: 'Baahubali 2', a: 'photos/kattappa-a.jpg', b: 'photos/kattappa-b.jpg', aAlt: 'Baahubali with a stern, intense look', bAlt: 'Kattappa shocked, cradling a bloodied Baahubali', fits: 'a shocking twist, an unexpected consequence, something that looked safe going badly' },
+  { id: 'eega', movie: 'Eega', a: 'photos/eega-a.jpg', b: 'photos/eega-b.jpg', aAlt: 'the villain in an intense close-up', bAlt: 'a tiny fly under the Interval title card', fits: 'a tiny detail causing huge trouble, small beats big' },
+  { id: 'pushpa', movie: 'Pushpa 2', a: 'photos/pushpa-a.jpg', b: 'photos/pushpa-b.jpg', aAlt: 'a crowd of men gathered in a police station', bAlt: 'Pushpa in his swagger pose', fits: 'confidence, standing your ground, one person who does not back down' },
+  { id: 'magadheera', movie: 'Magadheera', a: 'photos/magadheera-a.jpg', b: 'photos/magadheera-b.jpg', aAlt: 'a huge army of soldiers on horseback with green flags', bAlt: 'a bearded villain smirking', fits: 'overwhelming numbers, many things at once, huge scale and complexity' },
+];
+const BANK = MOMENTS.map(m => `- id "${m.id}" (${m.movie}): a = ${m.aAlt}; b = ${m.bAlt}. Best for: ${m.fits}.`).join('\n');
+const SYSTEM = `You write a one-page explainer in the style of the Instagram page "Learn AI with TFI": 4 short paragraphs that teach a piece of content, each paired with ONE real Telugu movie frame used as a meme.
+You are given the content and a bank of real movie frames. Each moment has a frame "a" and a frame "b".
+Bank:
+${BANK}
+Return ONLY valid JSON, no markdown:
+{"title": short English title of what the content is about,
+ "paragraphs": exactly 4 objects in teaching order (the problem or setup, how it works, the key result or detail, the takeaway), each:
+   {"moment": one id from the bank, "frame": "a" or "b",
+    "meme": meme text laid over the frame, Telugu script, max 60 characters, funny and fitting what is visibly in that frame,
+    "text": 2 to 3 short sentences explaining this part in simple English, mixed with casual Telugu words written in English letters (Tenglish), like "enti", "ela", "avuna", "chala", "ante", "mari", "chusava". Mostly English so it is easy to follow, but EVERY paragraph must have at least 2 or 3 casual Telugu words or short phrases in English letters, like a friend explaining over chai, e.g. \"Enti ante...\", \"ela ante...\", \"adi chala simple\", \"idi chudu\", \"avuna?\", \"kada\". Faithful to the content, no invented facts or numbers. Do NOT use Telugu script in this field.}}
+Use 4 different frames (do not repeat the same moment twice if you can avoid it). Keep it funny but respectful.`;
+
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+function stripFence(s) { const t = s.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return a >= 0 && b > a ? t.slice(a, b + 1) : t; }
+async function getText(input) {
+  const v = input.trim();
+  if (/^https?:\/\/\S+$/i.test(v)) {
+    const r = await fetch('https://r.jina.ai/' + v);
+    if (!r.ok) throw new Error('Could not read that link (' + r.status + '). Paste the text instead.');
+    return (await r.text()).slice(0, 7000);
+  }
+  return v.slice(0, 7000);
+}
+async function makeMeme(input) {
+  const content = await getText(input);
+  if (content.length < 40) throw new Error('Not enough text. Paste a longer text or a different link.');
+  const body = JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'CONTENT:\n' + content }] });
+  const post = () => fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  let r = await post();
+  for (let i = 0; i < 5 && r.status === 503; i++) { await sleep(11000); r = await post(); }
+  if (r.status === 402 || r.status === 429) throw new Error('The free AI service allows one request every 45 seconds. Wait a bit and press the button again.');
+  if (!r.ok) throw new Error('The free AI service is at capacity right now (' + r.status + '). Try again in a minute.');
+  const j = await r.json();
+  const raw = (j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+  try {
+    const o = JSON.parse(stripFence(raw));
+    const str = (v) => Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v);
+    const list = Array.isArray(o.paragraphs) ? o.paragraphs.slice(0, 4) : [];
+    if (list.length < 3) throw new Error('short');
+    const used = new Set();
+    const paras = list.map((p) => {
+      let moment = MOMENTS.find(m => m.id === p.moment) || MOMENTS[0];
+      let frame = p.frame === 'b' ? 'b' : 'a';
+      if (used.has(moment.id + frame)) {
+        const alt = MOMENTS.flatMap(m => ['a', 'b'].map(f => ({ m, f }))).find(x => !used.has(x.m.id + x.f));
+        if (alt) { moment = alt.m; frame = alt.f; }
+      }
+      used.add(moment.id + frame);
+      return { moment, frame, meme: str(p.meme), text: str(p.text) };
+    });
+    return { title: str(o.title), paras };
+  } catch (e) { throw new Error('The explainer gave a garbled answer. Try again.'); }
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function render(res) {
+  const out = $('out'); out.textContent = '';
+  if (res.title) out.appendChild(el('h2', '', res.title));
+  res.paras.forEach((p, i) => {
+    const box = el('div', 'para'), panel = el('div', 'panel');
+    const img = el('img'); img.src = p.frame === 'a' ? p.moment.a : p.moment.b; img.alt = p.frame === 'a' ? p.moment.aAlt : p.moment.bAlt;
+    panel.appendChild(img); panel.appendChild(el('div', 'over', p.meme)); box.appendChild(panel);
+    const cap = el('div', 'cap'); cap.appendChild(el('p', 'n', (i + 1) + ' \u00b7 ' + p.moment.movie)); cap.appendChild(el('p', 't', p.text)); box.appendChild(cap);
+    out.appendChild(box);
+  });
+  out.appendChild(el('p', 'tag', 'TFI \u0C24\u0C4B \u0C28\u0C47\u0C30\u0C4D\u0C1A\u0C41\u0C15\u0C41\u0C02\u0C26\u0C3E\u0C02 \u00b7 #LearnWithTFI'));
+}
+let busy = false;
+$('go').onclick = async () => {
+  const v = $('inp').value; if (!v.trim() || busy) return;
+  busy = true; $('go').disabled = true; $('go').textContent = 'Picking the scenes...'; $('note').hidden = false; $('err').hidden = true; $('out').textContent = '';
+  try { render(await makeMeme(v)); } catch (e) { $('err').textContent = e.message || 'Something went wrong.'; $('err').hidden = false; }
+  busy = false; $('go').disabled = false; $('go').innerHTML = 'Make my one-pager &#127916;'; $('note').hidden = true;
+};
+document.querySelectorAll('.chip').forEach(b => b.onclick = () => { $('inp').value = b.dataset.s; });
+</script>
+</body>
+</html>
