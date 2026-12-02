@@ -128,6 +128,9 @@ async function makeMeme(input) {
   const content = await getText(input);
   if (content.length < 40) throw new Error('Not enough text. Paste a longer text or a different link.');
   const body = JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'CONTENT:\n' + content }] });
+  for (let k = 0; k < 3; k++) { try { return await once(body); } catch (e) { if (k === 2 || !/garbled/.test(e.message)) throw e; progress('Still working on your lesson. One moment...'); } }
+}
+async function once(body) {
   const r = await callAI(body);
   const j = await r.json();
   const raw = (j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
@@ -143,7 +146,7 @@ async function makeMeme(input) {
       paras: paras.map(p => pickFrame(p, used)),
       banger: o.banger ? pickFrame(o.banger, used) : null,
     };
-  } catch (e) { throw new Error('The explainer gave a garbled answer. Try again.'); }
+  } catch (e) { throw new Error('Something went wrong with that one (garbled). Please try again.'); }
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function card(p, label, cls) {
